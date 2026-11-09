@@ -1,6 +1,6 @@
 [submodule "subprojects/dxil-spirv"]
 	path = subprojects/dxil-spirv
-	url = https://github.com/Juice-Labs/dxil-spirv
+	url = https://github.com/hpi-main/solution-hp-boost-dxil-spirv.git
 [submodule "khronos/Vulkan-Headers"]
 	path = khronos/Vulkan-Headers
 	url = https://github.com/KhronosGroup/Vulkan-Headers
