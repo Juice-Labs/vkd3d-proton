@@ -175,13 +175,35 @@ HRESULT vkd3d_create_buffer(struct d3d12_device *device,
     VkExternalMemoryBufferCreateInfo external_info;
     const bool sparse_resource = !heap_properties;
     VkBufferCreateInfo buffer_info;
+    VkD3D12ResourceCreateInfoJUICE d3d12_info;
     D3D12_HEAP_TYPE heap_type;
     VkResult vr;
 
     heap_type = heap_properties ? heap_properties->Type : D3D12_HEAP_TYPE_DEFAULT;
 
+    d3d12_info.sType = VK_STRUCTURE_TYPE_D3D12_RESOURCE_CREATE_INFO_JUICE;
+    d3d12_info.pNext = NULL;
+    if (!strcmp(tag, "qa-buffer"))
+        d3d12_info.vkd3dType = VK_VKD3D_TYPE_DESCRIPTOR_DEBUG_JUICE;
+    else if (!strcmp(tag, "dgc-state-template"))
+        d3d12_info.vkd3dType = VK_VKD3D_TYPE_COMMANDS_JUICE;
+    else if (!strcmp(tag, "breadcrumb-host-buffer"))
+        d3d12_info.vkd3dType = VK_VKD3D_TYPE_TRACER_JUICE;
+    else if (!strcmp(tag, "debug-ring-host") || !strcmp(tag, "debug-ring-atomic"))
+        d3d12_info.vkd3dType = VK_VKD3D_TYPE_SHADER_DEBUG_RING_JUICE;
+    else if (!strcmp(tag, "global-buffer"))
+        d3d12_info.vkd3dType = VK_VKD3D_TYPE_GLOBAL_MEMORY_BUFFER_JUICE;
+    else if (!strcmp(tag, "descriptor-buffer"))
+        d3d12_info.vkd3dType = VK_VKD3D_TYPE_DESCRIPTOR_HEAP_SHADER_VISIBLE_JUICE;
+    else if (!strcmp(tag, "query-heap"))
+        d3d12_info.vkd3dType = VK_VKD3D_TYPE_QUERY_DATA_JUICE;
+    else if (!strcmp(tag, "sparse-buffer") || !strcmp(tag, "user-buffer"))
+        d3d12_info.vkd3dType = VK_VKD3D_TYPE_NONE_JUICE;
+    else
+        d3d12_info.vkd3dType = VK_VKD3D_TYPE_NONE_JUICE;
+
     buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    buffer_info.pNext = NULL;
+    buffer_info.pNext = &d3d12_info;
     buffer_info.flags = 0;
     buffer_info.size = desc->Width;
 
@@ -1191,10 +1213,11 @@ static HRESULT vkd3d_create_image(struct d3d12_device *device,
         const D3D12_HEAP_PROPERTIES *heap_properties,
         const D3D12_RESOURCE_DESC1 *desc, struct d3d12_resource *resource,
         UINT num_castable_formats, const DXGI_FORMAT *castable_formats,
-        VkImage *vk_image)
+        VkVkd3dTypeJUICE type, VkImage *vk_image)
 {
     const struct vkd3d_vk_device_procs *vk_procs = &device->vk_procs;
     struct vkd3d_image_create_info create_info;
+    VkD3D12ResourceCreateInfoJUICE d3d12_info;
     VkResult vr;
     HRESULT hr;
 
@@ -1204,6 +1227,12 @@ static HRESULT vkd3d_create_image(struct d3d12_device *device,
 
     /* In case we get address binding callbacks, ensure driver knows it's not a sparse bind that happens async. */
     vkd3d_address_binding_tracker_mark_user_thread();
+
+    d3d12_info.sType = VK_STRUCTURE_TYPE_D3D12_RESOURCE_CREATE_INFO_JUICE;
+    d3d12_info.vkd3dType = type;
+
+    d3d12_info.pNext = create_info.image_info.pNext;
+    create_info.image_info.pNext = &d3d12_info;    
 
     if ((vr = VK_CALL(vkCreateImage(device->vk_device, &create_info.image_info, NULL, vk_image))) < 0)
         WARN("Failed to create Vulkan image, vr %d.\n", vr);
@@ -4122,7 +4151,7 @@ static HRESULT d3d12_resource_create_vk_resource(struct d3d12_resource *resource
         if (FAILED(hr = vkd3d_create_image(device, heap_properties,
                 &resource->desc, resource,
                 num_castable_formats, castable_formats,
-                &resource->res.vk_image)))
+                VK_VKD3D_TYPE_NONE_JUICE, &resource->res.vk_image)))
             return hr;
 
         if (vkd3d_address_binding_tracker_active(&device->address_binding_tracker))
@@ -6130,6 +6159,7 @@ void d3d12_desc_create_cbv(vkd3d_cpu_descriptor_va_t desc_va,
         struct d3d12_device *device, const D3D12_CONSTANT_BUFFER_VIEW_DESC *desc)
 {
     const struct vkd3d_vk_device_procs *vk_procs = &device->vk_procs;
+    VkD3D12BufferViewCreateInfoJUICE bufferViewCreateInfo;
     const struct vkd3d_unique_resource *resource = NULL;
     union vkd3d_descriptor_info null_descriptor_info;
     union vkd3d_descriptor_info descriptor_info;
@@ -6160,6 +6190,8 @@ void d3d12_desc_create_cbv(vkd3d_cpu_descriptor_va_t desc_va,
 
     if (!desc->BufferLocation)
     {
+        // damcclos: TODO
+
         d3d12_descriptor_heap_write_null_descriptor_template(desc_va, vk_descriptor_type);
         return;
     }
@@ -6215,6 +6247,17 @@ void d3d12_desc_create_cbv(vkd3d_cpu_descriptor_va_t desc_va,
         descriptor_info.buffer.range = min(desc->SizeInBytes, resource->size - descriptor_info.buffer.offset);
 
         vkd3d_init_write_descriptor_set(&vk_writes[vk_write_count++], &d, binding, vk_descriptor_type, &descriptor_info);
+        
+        //VK_CALL(vkUpdateDescriptorSets(device->vk_device, 1, &vk_write, 0, NULL));
+
+    	//bufferViewCreateInfo.sType = VK_STRUCTURE_TYPE_D3D12_BUFFER_VIEW_CREATE_INFO_JUICE;
+    	//bufferViewCreateInfo.pNext = NULL;
+    	//bufferViewCreateInfo.d3d12Type = VK_D3D12_DESC_VIEW_TYPE_CONSTANT_BUFFER_JUICE;
+    	//bufferViewCreateInfo.buffer = descriptor_info.buffer.buffer;
+    	//bufferViewCreateInfo.offset = descriptor_info.buffer.offset;
+    	//bufferViewCreateInfo.size = descriptor_info.buffer.range;
+
+    	//VK_CALL(vkCreateBufferViewJUICE(resource->allocation->device_allocation.vk_memory, &bufferViewCreateInfo));
     }
 
     /* Clear out sibling typed descriptor if appropriate.
@@ -6695,6 +6738,18 @@ static void vkd3d_create_buffer_srv(vkd3d_cpu_descriptor_va_t desc_va,
 
     if (desc->ViewDimension == D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE)
     {
+        // // damcclos: TODO
+        //
+        ///if (!desc->RaytracingAccelerationStructure.Location)
+        // {
+        //     /* There is no concrete descriptor to use here,
+        //      * so just write a SAMPLED_IMAGE to clear out mutable descriptor.
+        //      * What we really want to clear here is the raw VA. */
+        //     d3d12_descriptor_heap_write_null_descriptor_template(desc_va, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE);
+        //     return;
+        // }
+
+        
         D3D12_GPU_VIRTUAL_ADDRESS va = desc->RaytracingAccelerationStructure.Location;
 
         /* NULL RTAS in D3D12 (and Vulkan for that matter) is supposed to force a trigger on miss shader.
@@ -6746,6 +6801,8 @@ static void vkd3d_create_buffer_srv(vkd3d_cpu_descriptor_va_t desc_va,
 
     if (!resource)
     {
+        // damcclos: TODO
+
         if (mutable_uses_single_descriptor)
         {
             d3d12_descriptor_heap_write_null_descriptor_template(desc_va,
@@ -6810,6 +6867,7 @@ static void vkd3d_create_buffer_srv(vkd3d_cpu_descriptor_va_t desc_va,
         }
         else
         {
+            //VkD3D12BufferViewCreateInfoJUICE bufferViewCreateInfo;
             VkDeviceSize format_stride = desc->Format == DXGI_FORMAT_UNKNOWN
                     ? desc->Buffer.StructureByteStride :
                     vkd3d_get_format(device, desc->Format, false)->byte_count;
@@ -6823,7 +6881,17 @@ static void vkd3d_create_buffer_srv(vkd3d_cpu_descriptor_va_t desc_va,
 
             vkd3d_init_write_descriptor_set(&vk_write[vk_write_count], &d, binding,
                     vk_descriptor_type, &descriptor_info[vk_write_count]);
-            vk_write_count++;
+
+            /*bufferViewCreateInfo.sType = VK_STRUCTURE_TYPE_D3D12_BUFFER_VIEW_CREATE_INFO_JUICE;
+        	bufferViewCreateInfo.pNext = NULL;
+        	bufferViewCreateInfo.d3d12Type = VK_D3D12_DESC_VIEW_TYPE_SHADER_RESOURCE_JUICE;
+        	bufferViewCreateInfo.buffer = descriptor_info[vk_write_count].buffer.buffer;
+        	bufferViewCreateInfo.offset = descriptor_info[vk_write_count].buffer.offset;
+        	bufferViewCreateInfo.size = descriptor_info[vk_write_count].buffer.range;
+
+        	VK_CALL(vkCreateBufferViewJUICE(resource->mem.device_allocation.vk_memory, &bufferViewCreateInfo));*/
+        	
+        	vk_write_count++;
         }
     }
 
@@ -6893,7 +6961,19 @@ static void vkd3d_create_buffer_srv(vkd3d_cpu_descriptor_va_t desc_va,
             descriptor_info[vk_write_count].buffer_view = view ? view->vk_buffer_view : VK_NULL_HANDLE;
             vkd3d_init_write_descriptor_set(&vk_write[vk_write_count], &d, binding,
                     vk_descriptor_type, &descriptor_info[vk_write_count]);
-            vk_write_count++;
+
+        	/*if (descriptor_info[vk_write_count].buffer_view)
+        	{
+            	VkD3D12BindBufferViewInfoJUICE bindViewInfo;
+            	bindViewInfo.sType = VK_STRUCTURE_TYPE_D3D12_BIND_BUFFER_VIEW_INFO_JUICE;
+            	bindViewInfo.pNext = NULL;
+            	bindViewInfo.d3d12Type = VK_D3D12_DESC_VIEW_TYPE_SHADER_RESOURCE_JUICE;
+            	bindViewInfo.bufferView = descriptor_info[vk_write_count].buffer_view;
+
+            	VK_CALL(vkBindBufferViewJUICE(resource->mem.device_allocation.vk_memory, &bindViewInfo));
+        	}*/
+        	
+        	vk_write_count++;
         }
     }
 
@@ -7306,6 +7386,18 @@ static void vkd3d_create_texture_srv(vkd3d_cpu_descriptor_va_t desc_va,
     {
         vkd3d_init_write_descriptor_set(&vk_writes[vk_write_count++], &d, binding,
                 VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, &descriptor_info);
+        //VK_CALL(vkUpdateDescriptorSets(device->vk_device, 1, &vk_write, 0, NULL));
+
+        //if (descriptor_info.image.imageView)
+    	//{
+        //	VkD3D12BindImageViewInfoJUICE bindViewInfo;
+        //	bindViewInfo.sType = VK_STRUCTURE_TYPE_D3D12_BIND_IMAGE_VIEW_INFO_JUICE;
+        //	bindViewInfo.pNext = NULL;
+        //	bindViewInfo.d3d12Type = VK_D3D12_DESC_VIEW_TYPE_SHADER_RESOURCE_JUICE;
+        //	bindViewInfo.imageView = descriptor_info.image.imageView;
+
+        //	VK_CALL(vkBindImageViewJUICE(resource->mem.device_allocation.vk_memory, &bindViewInfo));
+    	//}
     }
 
     /* Clear out sibling typed descriptor if appropriate.
@@ -7820,6 +7912,8 @@ static void vkd3d_create_buffer_uav(vkd3d_cpu_descriptor_va_t desc_va, struct d3
 
     if (!resource)
     {
+        // damcclos: TODO
+
         if (mutable_uses_single_descriptor)
         {
             d3d12_descriptor_heap_write_null_descriptor_template(desc_va,
@@ -7889,6 +7983,7 @@ static void vkd3d_create_buffer_uav(vkd3d_cpu_descriptor_va_t desc_va, struct d3
         }
         else
         {
+            VkD3D12BufferViewCreateInfoJUICE bufferViewCreateInfo;
             VkDescriptorBufferInfo *buffer_info = &descriptor_info[vk_write_count].buffer;
             VkDeviceSize format_stride = desc->Format == DXGI_FORMAT_UNKNOWN
                     ? desc->Buffer.StructureByteStride :
@@ -7903,6 +7998,16 @@ static void vkd3d_create_buffer_uav(vkd3d_cpu_descriptor_va_t desc_va, struct d3
 
             vkd3d_init_write_descriptor_set(&vk_write[vk_write_count], &d, binding,
                     vk_descriptor_type, &descriptor_info[vk_write_count]);
+
+            /*bufferViewCreateInfo.sType = VK_STRUCTURE_TYPE_D3D12_BUFFER_VIEW_CREATE_INFO_JUICE;
+        	bufferViewCreateInfo.pNext = NULL;
+        	bufferViewCreateInfo.d3d12Type = VK_D3D12_DESC_VIEW_TYPE_UNORDERED_ACCESS_JUICE;
+        	bufferViewCreateInfo.buffer = descriptor_info[vk_write_count].buffer.buffer;
+        	bufferViewCreateInfo.offset = descriptor_info[vk_write_count].buffer.offset;
+        	bufferViewCreateInfo.size = descriptor_info[vk_write_count].buffer.range;
+
+        	VK_CALL(vkCreateBufferViewJUICE(resource->mem.device_allocation.vk_memory, &bufferViewCreateInfo));*/
+                    
             vk_write_count++;
         }
     }
@@ -7976,6 +8081,18 @@ static void vkd3d_create_buffer_uav(vkd3d_cpu_descriptor_va_t desc_va, struct d3
 
             vkd3d_init_write_descriptor_set(&vk_write[vk_write_count], &d, binding,
                     vk_descriptor_type, &descriptor_info[vk_write_count]);
+
+        	/*if (descriptor_info[vk_write_count].buffer_view)
+        	{
+            	VkD3D12BindBufferViewInfoJUICE bindViewInfo;
+            	bindViewInfo.sType = VK_STRUCTURE_TYPE_D3D12_BIND_BUFFER_VIEW_INFO_JUICE;
+            	bindViewInfo.pNext = NULL;
+            	bindViewInfo.d3d12Type = VK_D3D12_DESC_VIEW_TYPE_UNORDERED_ACCESS_JUICE;
+            	bindViewInfo.bufferView = descriptor_info[vk_write_count].buffer_view;
+
+            	VK_CALL(vkBindBufferViewJUICE(resource->mem.device_allocation.vk_memory, &bindViewInfo));
+        	}*/
+                    
             vk_write_count++;
         }
     }
@@ -8236,6 +8353,18 @@ static void vkd3d_create_texture_uav(vkd3d_cpu_descriptor_va_t desc_va,
     {
         vkd3d_init_write_descriptor_set(&vk_writes[vk_write_count++], &d, binding,
                 VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, &descriptor_info);
+        //VK_CALL(vkUpdateDescriptorSets(device->vk_device, 1, &vk_write, 0, NULL));
+
+        //if (descriptor_info.image.imageView)
+    	//{
+        //	VkD3D12BindImageViewInfoJUICE bindViewInfo;
+        //	bindViewInfo.sType = VK_STRUCTURE_TYPE_D3D12_BIND_IMAGE_VIEW_INFO_JUICE;
+        //	bindViewInfo.pNext = NULL;
+        //	bindViewInfo.d3d12Type = VK_D3D12_DESC_VIEW_TYPE_UNORDERED_ACCESS_JUICE;
+        //	bindViewInfo.imageView = descriptor_info.image.imageView;
+
+        //	VK_CALL(vkBindImageViewJUICE(resource->mem.device_allocation.vk_memory, &bindViewInfo));
+    	//}
     }
 
     /* Clear out sibling typed descriptor if appropriate.
