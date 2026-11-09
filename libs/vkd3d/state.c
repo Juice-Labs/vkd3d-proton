@@ -6417,6 +6417,9 @@ HRESULT d3d12_pipeline_state_create(struct d3d12_device *device, VkPipelineBindP
     object->refcount = 1;
     object->internal_refcount = 1;
 
+    VkCommandBatchJUICE batch;
+    VK_CALL(vkBeginCommandBatchJUICE(device->vk_device, &batch));
+
     hr = S_OK;
 
     if (!VKD3D_CONFIG_FLAG_IS_SET(GLOBAL_PIPELINE_CACHE))
@@ -6466,6 +6469,8 @@ HRESULT d3d12_pipeline_state_create(struct d3d12_device *device, VkPipelineBindP
         if (object->pipeline_type == VKD3D_PIPELINE_TYPE_GRAPHICS || object->pipeline_type == VKD3D_PIPELINE_TYPE_MESH_GRAPHICS)
             d3d12_pipeline_state_free_cached_desc(&object->graphics.cached_desc);
         VK_CALL(vkDestroyPipelineCache(device->vk_device, object->vk_pso_cache, NULL));
+        VK_CALL(vkEndCommandBatchJUICE(device->vk_device, batch));
+
         rwlock_destroy(&object->lock);
 
         vkd3d_free(object);
@@ -6516,6 +6521,7 @@ HRESULT d3d12_pipeline_state_create(struct d3d12_device *device, VkPipelineBindP
         vkd3d_pipeline_library_store_pipeline_to_disk_cache(&device->disk_cache, object);
     }
 
+    VK_CALL(vkEndCommandBatchJUICE(device->vk_device, batch));
     TRACE("Created pipeline state %p.\n", object);
 
 #ifdef VKD3D_ENABLE_PROFILING
@@ -7150,9 +7156,12 @@ VkPipeline d3d12_pipeline_state_get_or_create_pipeline(struct d3d12_pipeline_sta
 
     FIXME("Compiling a fallback pipeline late!\n");
 
+    VkCommandBatchJUICE batch;
+    VK_CALL(vkBeginCommandBatchJUICE(device->vk_device, &batch));
     vk_pipeline = d3d12_pipeline_state_create_pipeline_variant(state,
             &pipeline_key, dsv_format, VK_NULL_HANDLE, 0, dynamic_state_flags);
-
+    
+    VK_CALL(vkEndCommandBatchJUICE(device->vk_device, batch));
     if (!vk_pipeline)
     {
         ERR("Failed to create pipeline.\n");
