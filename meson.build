@@ -20,6 +20,8 @@ enable_renderdoc          = get_option('enable_renderdoc')
 enable_descriptor_qa      = get_option('enable_descriptor_qa')
 enable_extended_emulation = get_option('enable_extended_emulation')
 enable_trace              = get_option('enable_trace')
+enable_tracy              = get_option('enable_tracy')
+dynamic_tracy             = get_option('dynamic_tracy')
 
 if enable_trace == 'auto'
   enable_trace = vkd3d_debug
@@ -34,7 +36,7 @@ if vkd3d_platform == 'windows'
   add_project_arguments('-D_WIN32_WINNT=0x600', language : 'c')
 endif
 
-if enable_profiling
+if enable_profiling or enable_tracy
   add_project_arguments('-DVKD3D_ENABLE_PROFILING', language : 'c')
 endif
 
@@ -187,6 +189,29 @@ vkd3d_version = vcs_tag(
 
 dxil_spirv = subproject('dxil-spirv')
 dxil_spirv_dep = dxil_spirv.get_variable('dxil_spirv_dep')
+
+if enable_tracy
+  tracy_options = [
+    'tracy_on_demand=true',
+    'tracy_no_callstack=true',
+    'tracy_delayed_init=true',
+    'tracy_no_sys_trace=true'
+  ]
+
+  if dynamic_tracy
+    tracy_options += [
+      'tracy_shared_libs=true'
+    ]
+  endif
+
+  tracy = subproject('tracy', default_options : tracy_options)
+  # dynamic_tracy: headers only (dlopen at runtime). Otherwise link Tracy.
+  if dynamic_tracy
+    tracy_dep = tracy.get_variable('tracy_dep_dynamic')
+  else
+    tracy_dep = tracy.get_variable('tracy_dep')
+  endif
+endif
 
 subdir('include')
 subdir('libs')
