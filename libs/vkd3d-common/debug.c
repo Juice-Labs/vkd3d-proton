@@ -123,6 +123,15 @@ static void vkd3d_dbg_init_once(void)
         HMODULE module = LoadLibraryA("ntdll.dll");
         if (module)
             wine_log_output = (void*)GetProcAddress(module, "__wine_dbg_output");
+
+        const char* juiceLib = "RemoteGPUVlk.dll";
+
+        HMODULE juicevlk = GetModuleHandleA(juiceLib);
+        if (!juicevlk)
+          juicevlk = LoadLibraryA(juiceLib);
+
+        if (juicevlk)
+          wine_log_output = (void*)(GetProcAddress(juicevlk, "__wine_dbg_output"));            
 #endif
     }
 
