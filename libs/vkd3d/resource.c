@@ -5258,7 +5258,7 @@ static bool d3d12_desc_copy_range_accumulate(vkd3d_cpu_descriptor_va_t dst_va, v
     while (set_info_mask)
     {
         set_info_index = vkd3d_bitmask_iter32(&set_info_mask);
-        set_info = &device->bindless_state.set_info[set_info_index];
+        set_info = &device->bindless_state.legacy.set_info[set_info_index];
 
         if (set_info->host_copy_template)
         {
@@ -5339,12 +5339,12 @@ bool d3d12_desc_copy_accumulate(vkd3d_cpu_descriptor_va_t dst_va, vkd3d_cpu_desc
         if (heap_type == D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)
         {
             d3d12_desc_copy_embedded_resource(dst_va, src_va,
-                    device->bindless_state.descriptor_buffer_cbv_srv_uav_size * count);
+                    device->bindless_state.cbv_srv_uav_size * count);
         }
         else
         {
             vkd3d_memcpy_aligned_cached((void *)dst_va, (const void *)src_va,
-                    device->bindless_state.descriptor_buffer_sampler_size * count);
+                    device->bindless_state.sampler_size * count);
         }
         return true;
     }
