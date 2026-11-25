@@ -19,7 +19,57 @@
 
 #define VKD3D_DBG_CHANNEL VKD3D_DBG_CHANNEL_API
 
+#ifdef _WIN32
+/* The project targets Vista so the SDK hides VirtualAlloc2. This file needs
+ * the RS4 declaration. The import is onecore.lib, not kernel32.lib. */
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#undef NTDDI_VERSION
+#define NTDDI_VERSION 0x0A000005 /* NTDDI_WIN10_RS4 */
+#define WIN32_LEAN_AND_MEAN
+#endif
+
 #include "vkd3d_memory.h"
+
+#ifdef _WIN32
+#pragma comment(lib, "onecore.lib")
+#endif
+
+void *vkd3d_malloc_aligned(size_t size, size_t alignment)
+{
+#ifdef _WIN32
+    const size_t granularity = 64 * 1024;
+    MEM_ADDRESS_REQUIREMENTS address = {0};
+    MEM_EXTENDED_PARAMETER parameter = {0};
+
+    if (!size)
+        size = 1;
+    if (alignment < sizeof(void *))
+        alignment = sizeof(void *);
+    if (alignment & (alignment - 1))
+        return NULL;
+    if (alignment < granularity)
+        alignment = granularity;
+
+    address.Alignment = alignment;
+    parameter.Type = MemExtendedParameterAddressRequirements;
+    parameter.Pointer = &address;
+
+    return VirtualAlloc2(GetCurrentProcess(), NULL, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE, &parameter, 1);
+#else
+    return aligned_alloc(alignment, align(size, alignment));
+#endif
+}
+
+void vkd3d_free_aligned(void *ptr)
+{
+#ifdef _WIN32
+    if (ptr)
+        VirtualFree(ptr, 0, MEM_RELEASE);
+#else
+    free(ptr);
+#endif
+}
 
 bool vkd3d_array_reserve(void **elements, size_t *capacity, size_t element_count, size_t element_size)
 {
