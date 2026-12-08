@@ -423,6 +423,7 @@ static const struct vkd3d_shader_quirk_mapping
     ENTRY(DEBUG_FORCE_MIN_WAVE64),
     ENTRY(FORCE_DENORM_LEGACY_FP16_CONVERSIONS),
     ENTRY(LEGACY_STRUCTURIZER),
+    ENTRY(ZERO_INIT_UNDEF),
 };
 #undef ENTRY
 
