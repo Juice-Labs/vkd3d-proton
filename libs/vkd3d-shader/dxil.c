@@ -1564,6 +1564,8 @@ int vkd3d_shader_compile_dxil(const struct vkd3d_shader_code *dxbc,
     }
 
     quirks = vkd3d_shader_compile_arguments_select_quirks(compiler_args, hash, quirk_entry);
+    /* ZERO_INIT_UNDEF only applies to library exports such as ray tracing shaders. */
+    quirks &= ~VKD3D_SHADER_QUIRK_ZERO_INIT_UNDEF;
     if (quirks & VKD3D_SHADER_QUIRK_FORCE_COMPUTE_BARRIER)
         spirv->meta.flags |= VKD3D_SHADER_META_FLAG_FORCE_COMPUTE_BARRIER_AFTER_DISPATCH;
     if (quirks & VKD3D_SHADER_QUIRK_FORCE_PRE_COMPUTE_BARRIER)
@@ -1828,7 +1830,6 @@ int vkd3d_shader_compile_dxil_export(const struct vkd3d_shader_code *dxil,
     }
 
     quirks = vkd3d_shader_compile_arguments_select_quirks(compiler_args, hash, demangled_export);
-    quirks |= VKD3D_SHADER_QUIRK_ZERO_INIT_UNDEF;
     if (quirks & VKD3D_SHADER_QUIRK_FORCE_COMPUTE_BARRIER)
         spirv->meta.flags |= VKD3D_SHADER_META_FLAG_FORCE_COMPUTE_BARRIER_AFTER_DISPATCH;
     if (quirks & VKD3D_SHADER_QUIRK_FORCE_PRE_COMPUTE_BARRIER)

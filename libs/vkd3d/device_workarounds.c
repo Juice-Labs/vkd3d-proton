@@ -843,6 +843,13 @@ void vkd3d_instance_apply_application_workarounds(void)
         vkd3d_shader_quirk_info_template = re_engine_quirks;
     }
 
+    if (engine_class == VKD3D_APPLICATION_ENGINE_CLASS_UNREAL_ENGINE && engine_major == 5 && engine_minor == 1)
+    {
+        /* RayTracingOcclusionRGS.usf passes an uninitialized FRayDesc to TraceRay(), which hangs the GPU. */
+        INFO("Applying Unreal Engine 5.1 ray tracing shader quirks.\n");
+        vkd3d_shader_quirk_info_template.global_quirks |= VKD3D_SHADER_QUIRK_ZERO_INIT_UNDEF;
+    }
+
     if (VKD3D_CONFIG_FLAG_IS_SET(ADRENO_7XX_EXTRA_COMPAT))
     {
         /* Enable slower paths to remain more compatible with spec requirements on Adreno 7xx.
