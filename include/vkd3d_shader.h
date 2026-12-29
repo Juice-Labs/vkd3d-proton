@@ -595,7 +595,7 @@ enum vkd3d_shader_target_extension
 /* For debugging. Will be removed eventually. */
 #define VKD3D_SHADER_QUIRK_LEGACY_STRUCTURIZER (1ull << 41)
 
-/* Lower DXIL undef to OpConstantNull and zero-initialize allocas.
+/* Lower DXIL undef to OpConstantNull.
  * Always enabled for ray tracing libraries: uninitialized TraceRay() arguments
  * (e.g. UE 5.1 RayTracingOcclusionRGS) can hang traversal on NVIDIA when lowered to OpUndef. */
 #define VKD3D_SHADER_QUIRK_ZERO_INIT_UNDEF (1ull << 42)
